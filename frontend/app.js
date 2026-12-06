@@ -56,13 +56,49 @@
     };
   }
 
+  function formatToolSummary(name, args) {
+    const a = args || {};
+    if (name === "create_job_card") {
+      const srvs = Array.isArray(a.services) ? a.services.join(", ") : "";
+      return {
+        icon: "📋",
+        label: "Job Card Created",
+        detail: `${a.vehicle || "Vehicle"} (${a.reg_no || "--"})${srvs ? " · " + srvs : ""}`,
+      };
+    }
+    if (name === "query_warranty") {
+      return {
+        icon: "📖",
+        label: "OEM Warranty Checked",
+        detail: a.query || "Policy lookup",
+      };
+    }
+    if (name === "check_inventory") {
+      return {
+        icon: "🔧",
+        label: "Parts Inventory Checked",
+        detail: a.part_query || "Stock lookup",
+      };
+    }
+    if (name === "request_hitl_approval") {
+      const amt = a.estimate_inr ? `₹${Number(a.estimate_inr).toLocaleString()}` : "";
+      return {
+        icon: "🔔",
+        label: "Sent for Manager Approval",
+        detail: `${a.repair || "Repair"}${amt ? " · " + amt : ""}`,
+      };
+    }
+    return { icon: "⚡", label: name, detail: Object.values(a).join(" · ") };
+  }
+
   function addToolBadge(name, args) {
     const log = $("tool-log");
+    const info = formatToolSummary(name, args);
     const pill = document.createElement("div");
-    pill.className = "text-[11px] px-2.5 py-1 rounded-md bg-indigo-950/60 border border-indigo-500/30 text-indigo-200 flex items-center justify-between gap-2";
-    pill.innerHTML = `<span class="font-semibold text-indigo-300">⚡ ${name}()</span><span class="text-slate-400 truncate">${JSON.stringify(args)}</span>`;
+    pill.className = "text-[11px] px-2.5 py-1.5 rounded-lg bg-indigo-950/60 border border-indigo-500/30 text-indigo-200 flex items-center justify-between gap-2";
+    pill.innerHTML = `<span class="font-semibold text-indigo-300 shrink-0">${info.icon} ${info.label}</span><span class="text-slate-300 truncate">${info.detail}</span>`;
     log.prepend(pill);
-    while (log.children.length > 5) log.removeChild(log.lastChild);
+    while (log.children.length > 4) log.removeChild(log.lastChild);
   }
 
   let lastState = null;
