@@ -331,7 +331,48 @@
     }
   };
 
+  window.setRole = (role) => {
+    const mech = $("panel-mechanic");
+    const mgr = $("panel-manager");
+    const grid = $("main-grid");
+    const url = new URL(window.location);
+    if (role === "split") {
+      url.searchParams.delete("role");
+      mech.classList.remove("hidden", "lg:col-span-12", "max-w-md", "mx-auto", "w-full");
+      mech.classList.add("lg:col-span-5");
+      mgr.classList.remove("hidden", "lg:col-span-12", "max-w-2xl", "mx-auto", "w-full");
+      mgr.classList.add("lg:col-span-7");
+    } else if (role === "mechanic") {
+      url.searchParams.set("role", "mechanic");
+      mech.classList.remove("hidden", "lg:col-span-5");
+      mech.classList.add("lg:col-span-12", "max-w-md", "mx-auto", "w-full");
+      mgr.classList.add("hidden");
+    } else if (role === "manager") {
+      url.searchParams.set("role", "manager");
+      mgr.classList.remove("hidden", "lg:col-span-7");
+      mgr.classList.add("lg:col-span-12", "max-w-2xl", "mx-auto", "w-full");
+      mech.classList.add("hidden");
+    }
+    window.history.replaceState({}, "", url);
+    ["split", "mechanic", "manager"].forEach((r) => {
+      const btn = $(`role-${r}`);
+      if (!btn) return;
+      if (r === role) {
+        btn.classList.add("bg-indigo-600", "text-white");
+        btn.classList.remove("text-slate-300");
+      } else {
+        btn.classList.remove("bg-indigo-600", "text-white");
+        btn.classList.add("text-slate-300");
+      }
+    });
+  };
+
   document.addEventListener("DOMContentLoaded", () => {
+    const params = new URLSearchParams(window.location.search);
+    const initialRole = params.get("role");
+    if (initialRole === "mechanic" || initialRole === "manager") {
+      window.setRole(initialRole);
+    }
     connectStateWs();
     $("mic-btn").addEventListener("click", startVoice);
   });

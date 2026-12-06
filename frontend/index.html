@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/static/manifest.json" />
   <title>GarageFlow — Hands-Free Hinglish Voice AI Copilot</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -17,7 +21,12 @@
         <p class="text-[11px] text-slate-400">Hands-Free Hinglish Voice AI Copilot · Gemini Live API + OEM Warranty RAG + HITL</p>
       </div>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex rounded-lg bg-slate-800 border border-white/10 p-0.5 text-[11px] font-semibold">
+        <button id="role-split" onclick="window.setRole('split')" class="px-2 py-1 rounded-md bg-indigo-600 text-white cursor-pointer">Split</button>
+        <button id="role-mechanic" onclick="window.setRole('mechanic')" class="px-2 py-1 rounded-md text-slate-300 hover:text-white cursor-pointer">📱 Worker</button>
+        <button id="role-manager" onclick="window.setRole('manager')" class="px-2 py-1 rounded-md text-slate-300 hover:text-white cursor-pointer">👔 Manager</button>
+      </div>
       <span id="latency-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">⚡ -- ms</span>
       <span id="db-meter" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 border border-white/10 text-slate-300">68 dB</span>
       <button id="noise-btn" onclick="window.toggleNoiseSim()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 transition cursor-pointer">🔇 85dB Noise Sim</button>
@@ -25,11 +34,11 @@
     </div>
   </header>
 
-  <!-- Split Screen Demo -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 max-w-[1440px] w-full mx-auto">
+  <!-- Split Screen / Mobile Role Views -->
+  <main id="main-grid" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 p-3 sm:p-5 max-w-[1440px] w-full mx-auto">
 
     <!-- LEFT: MECHANIC MOBILE APP (5 cols) -->
-    <section class="lg:col-span-5 flex flex-col bg-slate-900/90 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+    <section id="panel-mechanic" class="lg:col-span-5 flex flex-col bg-slate-900/90 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
       <div class="bg-gradient-to-r from-indigo-900 to-violet-900 px-5 py-3 flex items-center justify-between border-b border-white/10">
         <div>
           <div class="text-sm font-bold">👨‍🔧 Mechanic Bay App</div>
@@ -96,7 +105,7 @@
     </section>
 
     <!-- RIGHT: SERVICE ADVISOR HITL DASHBOARD (7 cols) -->
-    <section class="lg:col-span-7 flex flex-col bg-slate-900/90 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+    <section id="panel-manager" class="lg:col-span-7 flex flex-col bg-slate-900/90 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
       <div class="bg-slate-800/80 px-5 py-3 flex items-center justify-between border-b border-white/10">
         <div>
           <div class="text-sm font-bold">👔 Service Advisor Dashboard — HITL Control</div>
