@@ -1,0 +1,7 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+backend/data/runtime_state.json
+backend/data/tsb_embeddings_cache.json
+.DS_Store

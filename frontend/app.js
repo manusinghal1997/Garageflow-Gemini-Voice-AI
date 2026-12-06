@@ -1,0 +1,338 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  let voiceWs = null;
+  let stateWs = null;
+  let audioCtx = null;
+  let micStream = null;
+  let workletNode = null;
+  let isLive = false;
+
+  // Playback queue for 24kHz PCM from Gemini Live
+  let playCtx = null;
+  let nextPlayTime = 0;
+  let activeSources = [];
+
+  // Optional 85dB workshop noise simulator
+  let noiseCtx = null;
+  let noiseGain = null;
+  let noiseOn = false;
+
+  function stopPlaybackQueue() {
+    for (const src of activeSources) {
+      try { src.stop(); } catch (_) {}
+    }
+    activeSources = [];
+    if (playCtx) {
+      nextPlayTime = playCtx.currentTime;
+    }
+  }
+
+  function playPcm24k(arrayBuffer) {
+    if (!playCtx) {
+      playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      nextPlayTime = playCtx.currentTime;
+    }
+    if (playCtx.state === "suspended") playCtx.resume();
+
+    const int16 = new Int16Array(arrayBuffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) {
+      float32[i] = int16[i] / 32768;
+    }
+
+    const buffer = playCtx.createBuffer(1, float32.length, 24000);
+    buffer.getChannelData(0).set(float32);
+    const src = playCtx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(playCtx.destination);
+
+    const startAt = Math.max(playCtx.currentTime + 0.02, nextPlayTime);
+    src.start(startAt);
+    nextPlayTime = startAt + buffer.duration;
+    activeSources.push(src);
+    src.onended = () => {
+      activeSources = activeSources.filter((s) => s !== src);
+    };
+  }
+
+  function addToolBadge(name, args) {
+    const log = $("tool-log");
+    const pill = document.createElement("div");
+    pill.className = "text-[11px] px-2.5 py-1 rounded-md bg-indigo-950/60 border border-indigo-500/30 text-indigo-200 flex items-center justify-between gap-2";
+    pill.innerHTML = `<span class="font-semibold text-indigo-300">⚡ ${name}()</span><span class="text-slate-400 truncate">${JSON.stringify(args)}</span>`;
+    log.prepend(pill);
+    while (log.children.length > 5) log.removeChild(log.lastChild);
+  }
+
+  function renderState(state) {
+    if (!state) return;
+    const { kpis, hitl_requests, job_cards, inventory } = state;
+
+    // KPIs
+    $("kpi-jobs").textContent = kpis.todays_jobs;
+    $("kpi-hitl").textContent = kpis.hitl_pending;
+    $("kpi-warranty").textContent = kpis.warranty_claims;
+    $("kpi-rev").textContent = `₹${(kpis.revenue_inr / 100000).toFixed(2)}L`;
+    $("hitl-nav-badge").textContent = kpis.hitl_pending;
+
+    // Latest Job Card on Mechanic App
+    const latest = job_cards[0];
+    if (latest) {
+      $("mc-jc-id").textContent = `#${latest.job_card_id}`;
+      $("mc-jc-vehicle").textContent = `${latest.vehicle} · ${latest.reg_no}`;
+      $("mc-jc-km").textContent = `${latest.odometer_km.toLocaleString()} km · ${latest.technician}`;
+      $("mc-jc-services").innerHTML = latest.services.map((s) => `• ${s}`).join("<br>");
+      $("mc-jc-status").textContent = `${latest.status} | ${latest.warranty_status}`;
+    }
+
+    // Mechanic Inventory mini list
+    const invBox = $("mc-inventory");
+    invBox.innerHTML = inventory
+      .slice(0, 4)
+      .map((item) => {
+        const cls =
+          item.qty_in_stock >= 3
+            ? "text-emerald-400"
+            : item.qty_in_stock > 0
+            ? "text-amber-300"
+            : "text-rose-400";
+        const label =
+          item.qty_in_stock > 0 ? `${item.qty_in_stock} ${item.unit}` : `Backorder (${item.eta_days}d)`;
+        return `<div class="flex items-center justify-between text-xs py-1 border-b border-white/5 last:border-0">
+          <span class="text-slate-300 truncate pr-2">${item.name}</span>
+          <span class="font-semibold ${cls} shrink-0">${label}</span>
+        </div>`;
+      })
+      .join("");
+
+    // Service Advisor Pending HITL Cards
+    const pending = hitl_requests.filter((h) => h.status === "Pending");
+    const hitlContainer = $("advisor-hitl-list");
+    if (pending.length === 0) {
+      hitlContainer.innerHTML = `<div class="rounded-xl border border-emerald-500/20 bg-emerald-950/20 p-4 text-xs text-emerald-300">✅ All HITL approvals cleared. Technicians notified.</div>`;
+    } else {
+      hitlContainer.innerHTML = pending
+        .map(
+          (req) => `
+        <div class="rounded-xl border border-amber-500/40 bg-amber-950/20 overflow-hidden">
+          <div class="bg-amber-950/40 px-4 py-2 border-b border-amber-500/30 flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300">⚠️ ${req.job_card_id} · ${req.vehicle}</span>
+            <span class="text-[10px] font-extrabold bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full">${req.reason}</span>
+          </div>
+          <div class="p-3 space-y-2.5">
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div class="bg-black/25 rounded-lg p-2"><div class="text-[10px] text-slate-400 uppercase">Repair</div><div class="font-semibold text-slate-100">${req.repair}</div></div>
+              <div class="bg-black/25 rounded-lg p-2"><div class="text-[10px] text-slate-400 uppercase">Estimate</div><div class="font-bold text-amber-300">₹${req.estimate_inr.toLocaleString()}</div></div>
+              <div class="bg-black/25 rounded-lg p-2"><div class="text-[10px] text-slate-400 uppercase">Tech</div><div class="font-semibold text-slate-100">${req.technician}</div></div>
+            </div>
+            <div class="text-[11px] text-slate-300 bg-black/20 rounded-lg p-2">📖 ${req.warranty_note}</div>
+            <div class="flex gap-2">
+              <button onclick="window.resolveHitl('${req.hitl_id}','Approved')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded-lg transition cursor-pointer">✅ Approve ₹${req.estimate_inr.toLocaleString()}</button>
+              <button onclick="window.resolveHitl('${req.hitl_id}','Modified')" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold py-2 rounded-lg transition cursor-pointer">✏️ 50% Goodwill</button>
+              <button onclick="window.resolveHitl('${req.hitl_id}','Rejected')" class="px-4 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/30 text-rose-200 text-xs font-semibold py-2 rounded-lg transition cursor-pointer">✕ Reject</button>
+            </div>
+          </div>
+        </div>`
+        )
+        .join("");
+    }
+
+    // Job Cards Table
+    $("advisor-jc-table").innerHTML = job_cards
+      .map((jc) => {
+        const wCls =
+          jc.warranty_status === "Covered"
+            ? "bg-emerald-950 text-emerald-300 border-emerald-500/30"
+            : jc.warranty_status === "Borderline"
+            ? "bg-amber-950 text-amber-300 border-amber-500/30"
+            : "bg-rose-950 text-rose-300 border-rose-500/30";
+        const sCls =
+          jc.status === "Approved" || jc.status === "Done"
+            ? "bg-emerald-950 text-emerald-300 border-emerald-500/30"
+            : jc.status === "HITL Pending"
+            ? "bg-amber-950 text-amber-300 border-amber-500/30"
+            : "bg-blue-950 text-blue-300 border-blue-500/30";
+        return `<tr class="border-b border-white/5 text-xs">
+          <td class="py-2.5 px-2 font-semibold text-indigo-300">${jc.job_card_id}</td>
+          <td class="py-2.5 px-2 text-slate-200">${jc.vehicle} <span class="text-slate-500">· ${jc.reg_no}</span></td>
+          <td class="py-2.5 px-2 text-slate-300">${jc.technician}</td>
+          <td class="py-2.5 px-2 text-slate-300">${jc.services.join(", ")}</td>
+          <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] border ${wCls}">${jc.warranty_status}</span></td>
+          <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] border ${sCls}">${jc.status}</span></td>
+        </tr>`;
+      })
+      .join("");
+  }
+
+  function connectStateWs() {
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    stateWs = new WebSocket(`${proto}://${location.host}/ws/state`);
+    stateWs.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.state) renderState(msg.state);
+      if (msg.type === "warranty_queried" && msg.payload?.result) {
+        const r = msg.payload.result;
+        $("mc-warranty-box").classList.remove("hidden");
+        $("mc-warranty-text").textContent = r.policy_summary || "No TSB found";
+        $("mc-warranty-src").textContent = `📄 ${r.oem || "OEM"} ${r.tsb_id || ""}, Page ${r.page || "-"}`;
+      }
+    };
+    stateWs.onclose = () => setTimeout(connectStateWs, 2000);
+  }
+
+  async function startVoice() {
+    if (isLive) return stopVoice();
+    $("mic-status").textContent = "Connecting to Gemini Live...";
+
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    voiceWs = new WebSocket(`${proto}://${location.host}/ws/voice`);
+    voiceWs.binaryType = "arraybuffer";
+
+    voiceWs.onmessage = async (event) => {
+      if (event.data instanceof ArrayBuffer) {
+        playPcm24k(event.data);
+        return;
+      }
+      const msg = JSON.parse(event.data);
+      if (msg.type === "session_ready") {
+        $("mic-status").textContent = `🟢 Live (${msg.model})`;
+        await initMicCapture();
+      } else if (msg.type === "user_transcript") {
+        $("user-transcript").textContent = msg.text;
+      } else if (msg.type === "ai_transcript") {
+        $("ai-transcript").textContent += msg.text;
+      } else if (msg.type === "turn_complete") {
+        // Keep last response readable, reset on next turn
+      } else if (msg.type === "interrupted") {
+        stopPlaybackQueue();
+        $("ai-transcript").textContent = "[Barge-in detected — listening...]";
+      } else if (msg.type === "latency") {
+        $("latency-badge").textContent = `⚡ ${msg.ms} ms`;
+      } else if (msg.type === "tool_call") {
+        addToolBadge(msg.name, msg.args);
+        $("ai-transcript").textContent = "";
+      } else if (msg.type === "error") {
+        $("mic-status").textContent = `⚠️ ${msg.message}`;
+      }
+    };
+
+    voiceWs.onclose = () => {
+      if (isLive) stopVoice();
+    };
+  }
+
+  async function initMicCapture() {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          sampleRate: 16000,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      await audioCtx.audioWorklet.addModule("/static/pcm-processor.js");
+      const source = audioCtx.createMediaStreamSource(micStream);
+      workletNode = new AudioWorkletNode(audioCtx, "pcm-capture-processor");
+
+      workletNode.port.onmessage = (e) => {
+        if (!voiceWs || voiceWs.readyState !== WebSocket.OPEN) return;
+        voiceWs.send(e.data.pcm);
+        const db = Math.min(98, Math.max(45, Math.round(65 + 20 * Math.log10(e.data.rms + 1e-4))));
+        $("db-meter").textContent = `${db} dB`;
+      };
+
+      source.connect(workletNode);
+      workletNode.connect(audioCtx.destination);
+      isLive = true;
+      $("mic-btn").classList.add("ring-4", "ring-emerald-400/50", "bg-emerald-600");
+      $("mic-btn").textContent = "⏹ Stop";
+    } catch (err) {
+      $("mic-status").textContent = `Mic error: ${err.message} (use quick text prompts below)`;
+      isLive = true;
+      $("mic-btn").textContent = "⏹ Stop";
+    }
+  }
+
+  function stopVoice() {
+    isLive = false;
+    stopPlaybackQueue();
+    if (workletNode) { workletNode.disconnect(); workletNode = null; }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+    if (voiceWs) { voiceWs.close(); voiceWs = null; }
+    $("mic-btn").classList.remove("ring-4", "ring-emerald-400/50", "bg-emerald-600");
+    $("mic-btn").textContent = "🎙️ Start Voice";
+    $("mic-status").textContent = "Disconnected";
+  }
+
+  window.sendQuickPrompt = async (text) => {
+    if (!voiceWs || voiceWs.readyState !== WebSocket.OPEN) {
+      await startVoice();
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    $("user-transcript").textContent = text;
+    $("ai-transcript").textContent = "";
+    if (voiceWs && voiceWs.readyState === WebSocket.OPEN) {
+      voiceWs.send(JSON.stringify({ type: "text", text }));
+    }
+  };
+
+  window.resolveHitl = async (hitlId, decision) => {
+    const body = { decision, advisor: "Priya Sharma" };
+    if (decision === "Modified") body.modified_inr = 4100;
+    await fetch(`/api/hitl/${hitlId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  };
+
+  window.resetDemo = async () => {
+    await fetch("/api/reset", { method: "POST" });
+    $("tool-log").innerHTML = "";
+    $("mc-warranty-box").classList.add("hidden");
+    $("user-transcript").textContent = 'Tap Start Voice and say: "Swift Dzire MH12 AB 1234 ka job card banao — engine oil change, front brake pads replace, aur clutch check."';
+    $("ai-transcript").textContent = "";
+  };
+
+  window.toggleNoiseSim = () => {
+    if (!noiseOn) {
+      noiseCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const bufferSize = noiseCtx.sampleRate * 2;
+      const buffer = noiseCtx.createBuffer(1, bufferSize, noiseCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.04 * white) / 1.04;
+        lastOut = data[i];
+      }
+      const src = noiseCtx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      noiseGain = noiseCtx.createGain();
+      noiseGain.gain.value = 0.08;
+      src.connect(noiseGain);
+      noiseGain.connect(noiseCtx.destination);
+      src.start();
+      noiseOn = true;
+      $("noise-btn").textContent = "🔊 85dB Noise: ON";
+      $("noise-btn").classList.add("bg-amber-600/40", "border-amber-400");
+    } else {
+      if (noiseCtx) noiseCtx.close();
+      noiseCtx = null;
+      noiseOn = false;
+      $("noise-btn").textContent = "🔇 85dB Noise Sim";
+      $("noise-btn").classList.remove("bg-amber-600/40", "border-amber-400");
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    connectStateWs();
+    $("mic-btn").addEventListener("click", startVoice);
+  });
+})();

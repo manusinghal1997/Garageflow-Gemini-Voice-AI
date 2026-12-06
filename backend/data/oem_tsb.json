@@ -1,0 +1,74 @@
+[
+  {
+    "tsb_id": "TSB-CLT-22",
+    "oem": "Maruti Suzuki",
+    "model": "Swift Dzire (2021-2024)",
+    "component": "Clutch Assembly / Clutch Plate",
+    "page": 47,
+    "covered": false,
+    "borderline": true,
+    "standard_labour_hours": 3.5,
+    "estimated_cost_inr": 8200,
+    "policy_summary": "Clutch disc, pressure plate, and release bearing are wear-and-tear items and are NOT covered under standard 2-year / 40,000 km warranty. EXCEPTION (TSB-CLT-22, Page 47): If judder or hydraulic concentric slave cylinder leakage is traced to a manufacturing defect during inspection before 45,000 km, goodwill/extended warranty coverage applies with Service Advisor HITL sign-off."
+  },
+  {
+    "tsb_id": "TSB-BRK-14",
+    "oem": "Maruti Suzuki",
+    "model": "Swift / Dzire / Baleno",
+    "component": "Front Brake Pads & Disc",
+    "page": 23,
+    "covered": false,
+    "borderline": false,
+    "standard_labour_hours": 0.8,
+    "estimated_cost_inr": 2400,
+    "policy_summary": "Front brake pads are normal consumable wear items and are NOT covered under warranty beyond 10,000 km. Standard replacement labour is 0.8 hrs. Always inspect rotor thickness (min 18.0 mm) before fitting new OEM pads."
+  },
+  {
+    "tsb_id": "TSB-ENG-09",
+    "oem": "Maruti Suzuki",
+    "model": "Swift Dzire K12N",
+    "component": "Engine Oil & Filter Service",
+    "page": 12,
+    "covered": false,
+    "borderline": false,
+    "standard_labour_hours": 0.5,
+    "estimated_cost_inr": 1200,
+    "policy_summary": "Periodic 10,000 km / 12-month maintenance item. Use 0W-20 or 5W-30 Maruti Genuine Oil (3.7L). Customer-paid routine service; does not require Advisor HITL approval unless oil sludge or gasket leak is observed."
+  },
+  {
+    "tsb_id": "TSB-AC-31",
+    "oem": "Hyundai",
+    "model": "Creta / i20 (2022-2025)",
+    "component": "AC Compressor & Evaporator Coil",
+    "page": 64,
+    "covered": true,
+    "borderline": false,
+    "standard_labour_hours": 2.5,
+    "estimated_cost_inr": 14500,
+    "policy_summary": "AC compressor clutch seizure or evaporator coil micro-leakage is FULLY COVERED under Hyundai 3-year / unlimited km standard warranty (TSB-AC-31, Page 64), provided refrigerant pressure test log is attached."
+  },
+  {
+    "tsb_id": "TSB-EV-05",
+    "oem": "Tata Motors",
+    "model": "Nexon EV",
+    "component": "HV Battery Thermal Management & Cooling Valve",
+    "page": 19,
+    "covered": true,
+    "borderline": false,
+    "standard_labour_hours": 2.0,
+    "estimated_cost_inr": 0,
+    "policy_summary": "High-voltage battery pack and 3-way coolant valve are COVERED under Tata 8-year / 1,60,000 km EV warranty (TSB-EV-05, Page 19). Zero customer charge; mandatory HV isolation check required."
+  },
+  {
+    "tsb_id": "TSB-SUS-18",
+    "oem": "Hyundai",
+    "model": "i20 / Venue",
+    "component": "Front Lower Arm & Ball Joint",
+    "page": 38,
+    "covered": false,
+    "borderline": true,
+    "standard_labour_hours": 1.5,
+    "estimated_cost_inr": 5800,
+    "policy_summary": "Suspension bushes and ball joints damaged by pothole impact are excluded. However, premature boot tear before 25,000 km qualifies for 50% goodwill split under TSB-SUS-18, Page 38 — requires Service Advisor HITL approval."
+  }
+]

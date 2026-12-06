@@ -1,0 +1,62 @@
+[
+  {
+    "sku": "MO-5W30-4L",
+    "name": "Engine Oil 5W30 (4L) · Maruti Genuine",
+    "oem": "Maruti Suzuki",
+    "category": "Fluids",
+    "qty_in_stock": 8,
+    "unit": "cans",
+    "price_inr": 1200,
+    "eta_days": 0
+  },
+  {
+    "sku": "55810-M68J10",
+    "name": "Front Brake Pad Set · Maruti OEM",
+    "oem": "Maruti Suzuki",
+    "category": "Brakes",
+    "qty_in_stock": 4,
+    "unit": "sets",
+    "price_inr": 2400,
+    "eta_days": 0
+  },
+  {
+    "sku": "CK-DZIRE-22",
+    "name": "Clutch Kit Complete (Swift Dzire)",
+    "oem": "Maruti Suzuki",
+    "category": "Transmission",
+    "qty_in_stock": 1,
+    "unit": "kits",
+    "price_inr": 8200,
+    "eta_days": 0
+  },
+  {
+    "sku": "OF-16510-77J01",
+    "name": "Oil Filter (Swift Dzire 2022)",
+    "oem": "Maruti Suzuki",
+    "category": "Filters",
+    "qty_in_stock": 0,
+    "unit": "pcs",
+    "price_inr": 350,
+    "eta_days": 2
+  },
+  {
+    "sku": "HY-ACF-97133",
+    "name": "AC Cabin Filter (Hyundai Creta/i20)",
+    "oem": "Hyundai",
+    "category": "HVAC",
+    "qty_in_stock": 12,
+    "unit": "pcs",
+    "price_inr": 650,
+    "eta_days": 0
+  },
+  {
+    "sku": "TT-COOL-EV3",
+    "name": "EV 3-Way Coolant Valve (Nexon EV)",
+    "oem": "Tata Motors",
+    "category": "EV Thermal",
+    "qty_in_stock": 2,
+    "unit": "pcs",
+    "price_inr": 4500,
+    "eta_days": 0
+  }
+]

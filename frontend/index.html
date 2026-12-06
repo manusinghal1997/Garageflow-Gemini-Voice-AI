@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GarageFlow — Hands-Free Hinglish Voice AI Copilot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Top Bar -->
+  <header class="border-b border-white/10 bg-slate-900/80 backdrop-blur px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-lg shadow-lg shadow-indigo-500/20">⚙️</div>
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight">GarageFlow <span class="text-xs font-normal text-indigo-300 ml-1">Build with Google Gemini · PS 02</span></h1>
+        <p class="text-[11px] text-slate-400">Hands-Free Hinglish Voice AI Copilot · Gemini Live API + OEM Warranty RAG + HITL</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="latency-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">⚡ -- ms</span>
+      <span id="db-meter" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 border border-white/10 text-slate-300">68 dB</span>
+      <button id="noise-btn" onclick="window.toggleNoiseSim()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 transition cursor-pointer">🔇 85dB Noise Sim</button>
+      <button onclick="window.resetDemo()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 transition cursor-pointer">↺ Reset Demo</button>
+    </div>
+  </header>
+
+  <!-- Split Screen Demo -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 max-w-[1440px] w-full mx-auto">
+
+    <!-- LEFT: MECHANIC MOBILE APP (5 cols) -->
+    <section class="lg:col-span-5 flex flex-col bg-slate-900/90 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+      <div class="bg-gradient-to-r from-indigo-900 to-violet-900 px-5 py-3 flex items-center justify-between border-b border-white/10">
+        <div>
+          <div class="text-sm font-bold">👨‍🔧 Mechanic Bay App</div>
+          <div id="mic-status" class="text-[11px] text-indigo-200">Ready · Bay 3 · Ravi Kumar</div>
+        </div>
+        <button id="mic-btn" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-xs font-bold shadow-lg transition cursor-pointer">🎙️ Start Voice</button>
+      </div>
+
+      <div class="p-4 space-y-3 flex-1 overflow-y-auto">
+        <!-- Quick Demo Hinglish Prompts -->
+        <div class="space-y-1.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Quick Demo Prompts (or speak into mic)</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="window.sendQuickPrompt('Swift Dzire MH12 AB 1234 ka job card banao — engine oil change, front brake pads replace, aur clutch check karna hai.')" class="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-500/30 text-indigo-200 cursor-pointer">1. Create Job Card</button>
+            <button onclick="window.sendQuickPrompt('Ruko — Swift Dzire ka clutch warranty mein aata hai kya? Gaadi 2 saal ki hai.')" class="text-[11px] px-2.5 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-500/30 text-rose-200 cursor-pointer">2. Barge-In Warranty</button>
+            <button onclick="window.sendQuickPrompt('Front brake pads aur oil filter stock mein hain kya?')" class="text-[11px] px-2.5 py-1 rounded-lg bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/30 text-cyan-200 cursor-pointer">3. Check Parts</button>
+          </div>
+        </div>
+
+        <!-- Transcripts -->
+        <div class="rounded-xl bg-slate-950/70 border border-white/10 p-3 space-y-2">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">🎙️ Mechanic (Hinglish)</div>
+            <div id="user-transcript" class="text-xs text-slate-200 mt-0.5 leading-relaxed">Tap Start Voice and say: "Swift Dzire MH12 AB 1234 ka job card banao — engine oil change, front brake pads replace, aur clutch check."</div>
+          </div>
+          <div class="border-t border-white/5 pt-2">
+            <div class="text-[10px] uppercase tracking-wider text-indigo-300">🤖 GarageFlow AI</div>
+            <div id="ai-transcript" class="text-xs text-indigo-200 mt-0.5 leading-relaxed min-h-[18px]"></div>
+          </div>
+        </div>
+
+        <!-- Live Tool Calls -->
+        <div id="tool-log" class="space-y-1"></div>
+
+        <!-- Active Job Card -->
+        <div class="rounded-xl border border-emerald-500/30 bg-emerald-950/15 overflow-hidden">
+          <div class="bg-emerald-950/40 px-3 py-2 border-b border-emerald-500/20 flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-300">📋 Active Job Card (DMS)</span>
+            <span id="mc-jc-id" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-900 text-emerald-200">#JC-2846</span>
+          </div>
+          <div class="p-3 text-xs space-y-1.5">
+            <div class="flex justify-between"><span class="text-slate-400">Vehicle</span><span id="mc-jc-vehicle" class="font-semibold text-slate-100">--</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Details</span><span id="mc-jc-km" class="text-slate-300">--</span></div>
+            <div><span class="text-slate-400 block mb-0.5">Services</span><div id="mc-jc-services" class="text-slate-200 pl-2">--</div></div>
+            <div class="flex justify-between pt-1 border-t border-white/5"><span class="text-slate-400">Status</span><span id="mc-jc-status" class="font-semibold text-emerald-300">--</span></div>
+          </div>
+        </div>
+
+        <!-- OEM Warranty RAG Card -->
+        <div id="mc-warranty-box" class="hidden rounded-xl border border-rose-500/30 bg-rose-950/15 overflow-hidden">
+          <div class="bg-rose-950/40 px-3 py-2 border-b border-rose-500/20 text-xs font-bold text-rose-300">📖 OEM TSB Warranty Finding (RAG)</div>
+          <div class="p-3 space-y-1">
+            <div id="mc-warranty-text" class="text-xs text-slate-200 leading-relaxed"></div>
+            <div id="mc-warranty-src" class="text-[10px] text-slate-400 pt-1 border-t border-white/5"></div>
+          </div>
+        </div>
+
+        <!-- Parts Inventory -->
+        <div class="rounded-xl border border-cyan-500/25 bg-cyan-950/10 p-3">
+          <div class="text-xs font-bold text-cyan-300 mb-1.5">🔧 Live Parts Inventory</div>
+          <div id="mc-inventory"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: SERVICE ADVISOR HITL DASHBOARD (7 cols) -->
+    <section class="lg:col-span-7 flex flex-col bg-slate-900/90 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+      <div class="bg-slate-800/80 px-5 py-3 flex items-center justify-between border-b border-white/10">
+        <div>
+          <div class="text-sm font-bold">👔 Service Advisor Dashboard — HITL Control</div>
+          <div class="text-[11px] text-slate-400">Logged in as Priya Sharma · Authorised Workshop, Pune</div>
+        </div>
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-950 border border-amber-500/40 text-amber-300">🔔 Pending: <span id="hitl-nav-badge">1</span></span>
+      </div>
+
+      <div class="p-5 space-y-5 flex-1 overflow-y-auto">
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="rounded-xl bg-slate-950/70 border border-white/10 p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Today's Jobs</div>
+            <div id="kpi-jobs" class="text-2xl font-extrabold text-blue-300 mt-1">14</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-white/10 p-3">
+            <div class="text-[10px] text-slate-400 uppercase">HITL Pending</div>
+            <div id="kpi-hitl" class="text-2xl font-extrabold text-amber-300 mt-1">1</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-white/10 p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Warranty Claims</div>
+            <div id="kpi-warranty" class="text-2xl font-extrabold text-emerald-300 mt-1">5</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-white/10 p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Revenue Today</div>
+            <div id="kpi-rev" class="text-2xl font-extrabold text-violet-300 mt-1">₹1.20L</div>
+          </div>
+        </div>
+
+        <!-- Pending HITL Approvals -->
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">🔔 Pending Human-in-the-Loop Approvals</h2>
+          <div id="advisor-hitl-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Job Cards Table -->
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">📋 Live DMS Job Cards</h2>
+          <div class="overflow-x-auto rounded-xl border border-white/10 bg-slate-950/50">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-white/10 text-[10px] uppercase text-slate-400">
+                  <th class="py-2 px-2">JC #</th>
+                  <th class="py-2 px-2">Vehicle</th>
+                  <th class="py-2 px-2">Tech</th>
+                  <th class="py-2 px-2">Services</th>
+                  <th class="py-2 px-2">Warranty</th>
+                  <th class="py-2 px-2">Status</th>
+                </tr>
+              </thead>
+              <tbody id="advisor-jc-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
