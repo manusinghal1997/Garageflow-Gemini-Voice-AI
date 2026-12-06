@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 import numpy as np
 from google import genai
+from google.genai import types
 
 DATA_DIR = Path(__file__).parent / "data"
 TSB_PATH = DATA_DIR / "oem_tsb.json"
@@ -82,6 +83,67 @@ class OemWarrantyRAG:
             scored.append((score, doc))
         scored.sort(key=lambda x: x[0], reverse=True)
         return [{**doc, "similarity": float(score)} for score, doc in scored[:top_k]]
+
+    def ingest_pdf_bytes(self, pdf_bytes: bytes, filename: str) -> List[Dict[str, Any]]:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+
+        client = genai.Client(api_key=api_key)
+        prompt = (
+            "Extract all warranty rules, Technical Service Bulletins (TSBs), or service repair policies "
+            f"from this automotive PDF ({filename}). Return a JSON array of objects, each with keys: "
+            "tsb_id (string), oem (string), model (string), component (string), page (integer), "
+            "covered (boolean), borderline (boolean), standard_labour_hours (number), "
+            "estimated_cost_inr (integer), policy_summary (string, concise 2-3 sentences). "
+            "Return at least 1 and at most 8 entries."
+        )
+        resp = client.models.generate_content(
+            model=os.getenv("GEMINI_PDF_MODEL", "gemini-3.5-flash-lite"),
+            contents=[
+                types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
+                prompt,
+            ],
+            config=types.GenerateContentConfig(response_mime_type="application/json"),
+        )
+        extracted = json.loads(resp.text)
+        if isinstance(extracted, dict):
+            extracted = [extracted]
+        if not isinstance(extracted, list) or not extracted:
+            raise ValueError("No warranty/TSB rules could be extracted from the PDF.")
+
+        # Ensure embeddings are initialized before appending new vectors
+        has_emb = self._ensure_embeddings()
+        new_docs: List[Dict[str, Any]] = []
+        for item in extracted:
+            doc = {
+                "tsb_id": str(item.get("tsb_id") or f"TSB-PDF-{len(self.docs)+1}"),
+                "oem": str(item.get("oem") or "OEM Manual"),
+                "model": str(item.get("model") or "All Models"),
+                "component": str(item.get("component") or filename),
+                "page": int(item.get("page") or 1),
+                "covered": bool(item.get("covered", False)),
+                "borderline": bool(item.get("borderline", False)),
+                "standard_labour_hours": float(item.get("standard_labour_hours") or 1.0),
+                "estimated_cost_inr": int(item.get("estimated_cost_inr") or 2500),
+                "policy_summary": str(item.get("policy_summary") or ""),
+            }
+            new_docs.append(doc)
+
+        if has_emb:
+            try:
+                texts = [self._doc_text(d) for d in new_docs]
+                emb_res = client.models.embed_content(model=self.embed_model, contents=texts)
+                new_vecs = [e.values for e in emb_res.embeddings]
+                self.docs.extend(new_docs)
+                self.embeddings.extend(new_vecs)
+                return new_docs
+            except Exception as e:
+                print(f"[RAG] New PDF embedding fallback: {e}")
+
+        self.docs.extend(new_docs)
+        self.embeddings = []
+        return new_docs
 
 
 rag_engine = OemWarrantyRAG()

@@ -1,3 +1,4 @@
+import base64
 import os
 from pathlib import Path
 from typing import Optional
@@ -31,6 +32,11 @@ class HitlDecisionBody(BaseModel):
     modified_inr: Optional[int] = None
 
 
+class PdfUploadBody(BaseModel):
+    filename: str
+    data_base64: str
+
+
 @app.get("/api/health")
 async def health():
     return {
@@ -50,6 +56,20 @@ async def reset_demo():
     store.reset()
     await store.broadcast("demo_reset", {})
     return {"status": "reset", "state": store.get_state()}
+
+
+@app.post("/api/upload-tsb-pdf")
+async def upload_tsb_pdf(body: PdfUploadBody):
+    try:
+        pdf_bytes = base64.b64decode(body.data_base64)
+        new_docs = rag_engine.ingest_pdf_bytes(pdf_bytes, body.filename)
+        await store.broadcast(
+            "tsb_uploaded",
+            {"filename": body.filename, "added": len(new_docs), "total_tsb": len(rag_engine.docs), "docs": new_docs},
+        )
+        return {"status": "ok", "added": len(new_docs), "total_tsb": len(rag_engine.docs), "docs": new_docs}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/hitl/{hitl_id}")

@@ -180,6 +180,13 @@
         $("mc-warranty-box").classList.remove("hidden");
         $("mc-warranty-text").textContent = r.policy_summary || "No TSB found";
         $("mc-warranty-src").textContent = `📄 ${r.oem || "OEM"} ${r.tsb_id || ""}, Page ${r.page || "-"}`;
+      } else if (msg.type === "tsb_uploaded" && msg.payload) {
+        const box = $("pdf-upload-status");
+        if (box) {
+          const ids = (msg.payload.docs || []).map((d) => `${d.tsb_id} (${d.component})`).join(", ");
+          box.textContent = `✅ Indexed ${msg.payload.added} new rule(s) from ${msg.payload.filename}: ${ids}. Total OEM TSBs: ${msg.payload.total_tsb}`;
+          box.classList.remove("hidden");
+        }
       }
     };
     stateWs.onclose = () => setTimeout(connectStateWs, 2000);
@@ -480,6 +487,31 @@
     reader.readAsDataURL(file);
   }
 
+  async function handleTsbPdfUpload(file) {
+    if (!file) return;
+    const box = $("pdf-upload-status");
+    if (box) {
+      box.textContent = `⏳ Gemini is reading "${file.name}" and indexing warranty/TSB rules into RAG...`;
+      box.classList.remove("hidden");
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const base64 = reader.result.split(",")[1];
+        const res = await fetch("/api/upload-tsb-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name, data_base64: base64 }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+      } catch (err) {
+        if (box) box.textContent = `⚠️ PDF upload failed: ${err.message}`;
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -494,6 +526,10 @@
     const photoInput = $("part-photo-input");
     if (photoInput) {
       photoInput.addEventListener("change", (e) => handlePartPhoto(e.target.files?.[0]));
+    }
+    const pdfInput = $("tsb-pdf-input");
+    if (pdfInput) {
+      pdfInput.addEventListener("change", (e) => handleTsbPdfUpload(e.target.files?.[0]));
     }
   });
 })();

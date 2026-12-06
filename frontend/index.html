@@ -124,15 +124,22 @@
 
     <!-- RIGHT: SERVICE ADVISOR HITL DASHBOARD (7 cols) -->
     <section id="panel-manager" class="lg:col-span-7 flex flex-col bg-slate-900/90 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
-      <div class="bg-slate-800/80 px-5 py-3 flex items-center justify-between border-b border-white/10">
+      <div class="bg-slate-800/80 px-5 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
         <div>
           <div class="text-sm font-bold">👔 Service Advisor Dashboard — HITL Control</div>
           <div class="text-[11px] text-slate-400">Logged in as Priya Sharma · Authorised Workshop, Pune</div>
         </div>
-        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-950 border border-amber-500/40 text-amber-300">🔔 Pending: <span id="hitl-nav-badge">1</span></span>
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer shadow transition">
+            📄 Upload OEM PDF
+            <input id="tsb-pdf-input" type="file" accept="application/pdf" class="hidden" />
+          </label>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-950 border border-amber-500/40 text-amber-300">🔔 Pending: <span id="hitl-nav-badge">1</span></span>
+        </div>
       </div>
 
       <div class="p-5 space-y-5 flex-1 overflow-y-auto">
+        <div id="pdf-upload-status" class="hidden rounded-xl border border-indigo-500/30 bg-indigo-950/30 p-3 text-xs text-indigo-200"></div>
         <!-- KPIs -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="rounded-xl bg-slate-950/70 border border-white/10 p-3">
@@ -213,6 +220,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>
