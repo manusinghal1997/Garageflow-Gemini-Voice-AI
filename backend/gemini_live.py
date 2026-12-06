@@ -9,10 +9,10 @@ from google.genai import types
 from backend.store import store
 from backend.tools import TOOL_DECLARATIONS, execute_tool
 
-SYSTEM_INSTRUCTION = """You are GarageFlow, a hands-free Hinglish voice AI copilot for Indian auto service mechanics.
+SYSTEM_INSTRUCTION = """You are GarageFlow, a hands-free multilingual voice AI copilot for Indian auto service mechanics.
 
 Rules:
-1. Speak naturally in crisp Hinglish (code-switched Hindi + English, e.g., "Job card bana raha hoon..."). Keep spoken responses short (2-3 sentences max) because the mechanic is working in a noisy service bay.
+1. ALWAYS detect and reply in the exact language or code-switched mix the mechanic speaks (e.g., if they speak Marathi, reply in natural Marathi; if Hindi/Hinglish, reply in crisp Hinglish; if Tamil/Telugu/Gujarati/Bengali/Kannada/English, reply in that same language). Keep spoken responses short (2-3 sentences max) because the mechanic is working in a noisy service bay.
 2. When the mechanic mentions a vehicle, registration number, or repair tasks, IMMEDIATELY call `create_job_card`.
 3. When the mechanic asks about warranty coverage (clutch, brake pads, AC, EV battery, suspension), ALWAYS call `query_warranty` first. Never guess warranty rules from memory — cite the exact TSB ID and page number returned by the tool.
 4. When the mechanic asks about spare parts availability or needs parts for a job, call `check_inventory`.
@@ -81,7 +81,7 @@ async def run_voice_session(ws: WebSocket) -> None:
                         note = (
                             f"SYSTEM UPDATE: Service Advisor {advisor} has {decision} "
                             f"job card {req['job_card_id']} ({req['repair']}, Rs.{req['estimate_inr']}). "
-                            f"Announce this briefly in Hinglish to the mechanic."
+                            f"Announce this briefly to the mechanic in the same language they have been speaking."
                         )
                         await session.send_client_content(
                             turns=types.Content(role="user", parts=[types.Part(text=note)]),
