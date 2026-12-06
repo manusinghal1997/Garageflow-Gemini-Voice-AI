@@ -334,24 +334,46 @@
   window.setRole = (role) => {
     const mech = $("panel-mechanic");
     const mgr = $("panel-manager");
-    const grid = $("main-grid");
+    const headerSub = $("header-sub");
+    const noiseBtn = $("noise-btn");
+    const dbMeter = $("db-meter");
+    const latencyBadge = $("latency-badge");
     const url = new URL(window.location);
+
     if (role === "split") {
       url.searchParams.delete("role");
+      mech.style.display = "";
+      mgr.style.display = "";
       mech.classList.remove("hidden", "lg:col-span-12", "max-w-md", "mx-auto", "w-full");
       mech.classList.add("lg:col-span-5");
       mgr.classList.remove("hidden", "lg:col-span-12", "max-w-2xl", "mx-auto", "w-full");
       mgr.classList.add("lg:col-span-7");
+      if (headerSub) headerSub.textContent = "Hands-Free Hinglish Voice AI Copilot · Gemini Live API + OEM Warranty RAG + HITL";
+      if (noiseBtn) noiseBtn.style.display = "";
+      if (dbMeter) dbMeter.style.display = "";
+      if (latencyBadge) latencyBadge.style.display = "";
     } else if (role === "mechanic") {
       url.searchParams.set("role", "mechanic");
+      mech.style.display = "";
+      mgr.style.display = "none";
       mech.classList.remove("hidden", "lg:col-span-5");
       mech.classList.add("lg:col-span-12", "max-w-md", "mx-auto", "w-full");
       mgr.classList.add("hidden");
+      if (headerSub) headerSub.textContent = "📱 Workshop Worker App · Hinglish Voice Copilot";
+      if (noiseBtn) noiseBtn.style.display = "";
+      if (dbMeter) dbMeter.style.display = "";
+      if (latencyBadge) latencyBadge.style.display = "";
     } else if (role === "manager") {
       url.searchParams.set("role", "manager");
+      mech.style.display = "none";
+      mgr.style.display = "";
       mgr.classList.remove("hidden", "lg:col-span-7");
       mgr.classList.add("lg:col-span-12", "max-w-2xl", "mx-auto", "w-full");
       mech.classList.add("hidden");
+      if (headerSub) headerSub.textContent = "👔 Workshop Manager App · Live DMS & HITL Approvals";
+      if (noiseBtn) noiseBtn.style.display = "none";
+      if (dbMeter) dbMeter.style.display = "none";
+      if (latencyBadge) latencyBadge.style.display = "none";
     }
     window.history.replaceState({}, "", url);
     ["split", "mechanic", "manager"].forEach((r) => {
