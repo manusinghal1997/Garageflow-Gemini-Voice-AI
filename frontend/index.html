@@ -50,13 +50,23 @@
       </div>
 
       <div class="p-4 space-y-3 flex-1 overflow-y-auto">
-        <!-- Quick Demo Hinglish Prompts -->
+        <!-- Quick Demo Hinglish Prompts & Camera Inspection -->
         <div class="space-y-1.5">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Quick Demo Prompts (or speak into mic)</div>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Quick Demo Prompts (or speak / snap photo)</span>
+            <label class="text-[11px] px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-bold cursor-pointer shadow transition">
+              📷 Snap Part / Damage
+              <input id="part-photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             <button onclick="window.sendQuickPrompt('Swift Dzire MH12 AB 1234 ka job card banao — engine oil change, front brake pads replace, aur clutch check karna hai.')" class="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-500/30 text-indigo-200 cursor-pointer">1. Create Job Card</button>
             <button onclick="window.sendQuickPrompt('Ruko — Swift Dzire ka clutch warranty mein aata hai kya? Gaadi 2 saal ki hai.')" class="text-[11px] px-2.5 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-500/30 text-rose-200 cursor-pointer">2. Barge-In Warranty</button>
             <button onclick="window.sendQuickPrompt('Front brake pads aur oil filter stock mein hain kya?')" class="text-[11px] px-2.5 py-1 rounded-lg bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/30 text-cyan-200 cursor-pointer">3. Check Parts</button>
+          </div>
+          <div id="photo-preview-wrap" class="hidden items-center gap-2 rounded-lg bg-violet-950/30 border border-violet-500/30 p-2">
+            <img id="photo-preview-img" class="w-12 h-12 rounded-md object-cover border border-white/10" alt="Part" />
+            <div class="text-[11px] text-violet-200">📸 Photo sent to Gemini Live for visual inspection...</div>
           </div>
         </div>
 
@@ -85,7 +95,13 @@
             <div class="flex justify-between"><span class="text-slate-400">Vehicle</span><span id="mc-jc-vehicle" class="font-semibold text-slate-100">--</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Details</span><span id="mc-jc-km" class="text-slate-300">--</span></div>
             <div><span class="text-slate-400 block mb-0.5">Services</span><div id="mc-jc-services" class="text-slate-200 pl-2">--</div></div>
-            <div class="flex justify-between pt-1 border-t border-white/5"><span class="text-slate-400">Status</span><span id="mc-jc-status" class="font-semibold text-emerald-300">--</span></div>
+            <div class="flex justify-between items-center pt-1 border-t border-white/5">
+              <span class="text-slate-400">Status</span>
+              <div class="flex items-center gap-2">
+                <span id="mc-jc-status" class="font-semibold text-emerald-300">--</span>
+                <button onclick="window.openInvoice()" class="text-[10px] px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">📄 Invoice</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -156,6 +172,7 @@
                   <th class="py-2 px-2">Services</th>
                   <th class="py-2 px-2">Warranty</th>
                   <th class="py-2 px-2">Status</th>
+                  <th class="py-2 px-2">Bill</th>
                 </tr>
               </thead>
               <tbody id="advisor-jc-table"></tbody>
@@ -167,6 +184,35 @@
 
   </main>
 
-  <script src="/static/app.js?v=3"></script>
+  <!-- Digital Invoice & Customer WhatsApp Modal -->
+  <div id="invoice-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-white/15 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="bg-gradient-to-r from-emerald-900 to-teal-900 px-5 py-3 flex items-center justify-between border-b border-white/10">
+        <div>
+          <div class="text-sm font-extrabold text-white">📄 Digital Job Card Estimate</div>
+          <div id="inv-sub" class="text-[11px] text-emerald-200">GarageFlow DMS · Authorised Workshop</div>
+        </div>
+        <button onclick="window.closeInvoice()" class="text-slate-300 hover:text-white text-lg font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div class="flex justify-between text-slate-300">
+          <span>Vehicle: <strong id="inv-vehicle" class="text-white">--</strong></span>
+          <span>Tech: <strong id="inv-tech" class="text-white">--</strong></span>
+        </div>
+        <div id="inv-items" class="rounded-xl bg-slate-950/70 border border-white/10 p-3 space-y-1.5"></div>
+        <div class="flex justify-between items-center pt-2 border-t border-white/10 text-sm font-extrabold">
+          <span class="text-slate-200">Total Estimate (incl. GST)</span>
+          <span id="inv-total" class="text-emerald-300">₹0</span>
+        </div>
+        <div id="inv-sms-status" class="hidden rounded-lg bg-emerald-950/50 border border-emerald-500/30 p-2 text-[11px] text-emerald-200"></div>
+        <div class="flex gap-2 pt-1">
+          <button onclick="window.sendCustomerWhatsapp()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-lg cursor-pointer">📲 Send Customer WhatsApp</button>
+          <button onclick="window.closeInvoice()" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2 rounded-lg cursor-pointer">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

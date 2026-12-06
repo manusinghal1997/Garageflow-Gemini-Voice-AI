@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import os
 import time
@@ -67,6 +68,25 @@ async def run_voice_session(ws: WebSocket) -> None:
                                 turns=types.Content(
                                     role="user",
                                     parts=[types.Part(text=data["text"])],
+                                ),
+                                turn_complete=True,
+                            )
+                        elif data.get("type") == "image":
+                            last_user_activity_ts = time.perf_counter()
+                            first_audio_sent_for_turn = False
+                            img_bytes = base64.b64decode(data["data"])
+                            mime = data.get("mime_type", "image/jpeg")
+                            await session.send_realtime_input(
+                                media=types.Blob(data=img_bytes, mime_type=mime)
+                            )
+                            await session.send_client_content(
+                                turns=types.Content(
+                                    role="user",
+                                    parts=[
+                                        types.Part(
+                                            text="Inspect this vehicle part/damage photo I just sent. Tell me briefly in my spoken language if it needs replacement and check warranty/parts if relevant."
+                                        )
+                                    ],
                                 ),
                                 turn_complete=True,
                             )

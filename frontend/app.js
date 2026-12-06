@@ -65,8 +65,11 @@
     while (log.children.length > 5) log.removeChild(log.lastChild);
   }
 
+  let lastState = null;
+
   function renderState(state) {
     if (!state) return;
+    lastState = state;
     const { kpis, hitl_requests, job_cards, inventory } = state;
 
     // KPIs
@@ -160,6 +163,7 @@
           <td class="py-2.5 px-2 text-slate-300">${jc.services.join(", ")}</td>
           <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] border ${wCls}">${jc.warranty_status}</span></td>
           <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] border ${sCls}">${jc.status}</span></td>
+          <td class="py-2.5 px-2"><button onclick="window.openInvoice('${jc.job_card_id}')" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-white/10 text-emerald-300 font-semibold cursor-pointer">📄 View</button></td>
         </tr>`;
       })
       .join("");
@@ -389,6 +393,93 @@
     });
   };
 
+  window.openInvoice = (jcId) => {
+    if (!lastState || !lastState.job_cards.length) return;
+    const jc = jcId
+      ? lastState.job_cards.find((j) => j.job_card_id === jcId)
+      : lastState.job_cards[0];
+    if (!jc) return;
+
+    $("inv-sub").textContent = `${jc.job_card_id} · Status: ${jc.status} · Warranty: ${jc.warranty_status}`;
+    $("inv-vehicle").textContent = `${jc.vehicle} (${jc.reg_no})`;
+    $("inv-tech").textContent = jc.technician;
+    $("inv-sms-status").classList.add("hidden");
+
+    const priceMap = [
+      ["oil", 1200],
+      ["brake", 2400],
+      ["clutch", 8200],
+      ["ac", 0],
+      ["battery", 0],
+      ["lower arm", 5800],
+    ];
+    let subtotal = 0;
+    const rows = jc.services.map((srv) => {
+      const lower = srv.toLowerCase();
+      let amt = 1500;
+      for (const [kw, p] of priceMap) {
+        if (lower.includes(kw)) { amt = p; break; }
+      }
+      if (jc.warranty_status === "Covered") amt = 0;
+      subtotal += amt;
+      return `<div class="flex justify-between text-slate-200"><span>${srv}</span><span class="font-semibold">${amt === 0 ? "₹0 (Warranty)" : "₹" + amt.toLocaleString()}</span></div>`;
+    });
+    if (jc.estimate_inr && subtotal === 0 && jc.warranty_status !== "Covered") {
+      subtotal = jc.estimate_inr;
+    }
+    const gst = Math.round(subtotal * 0.18);
+    const total = subtotal + gst;
+    rows.push(`<div class="flex justify-between text-slate-400 pt-1 border-t border-white/10"><span>GST (18%)</span><span>₹${gst.toLocaleString()}</span></div>`);
+    $("inv-items").innerHTML = rows.join("");
+    $("inv-total").textContent = `₹${total.toLocaleString()}`;
+    $("invoice-modal").classList.remove("hidden");
+  };
+
+  window.closeInvoice = () => {
+    $("invoice-modal").classList.add("hidden");
+  };
+
+  window.sendCustomerWhatsapp = () => {
+    const sub = $("inv-sub").textContent;
+    const total = $("inv-total").textContent;
+    const box = $("inv-sms-status");
+    box.textContent = `✅ WhatsApp & SMS sent to customer: "${sub} — Total ${total}."`;
+    box.classList.remove("hidden");
+  };
+
+  async function handlePartPhoto(file) {
+    if (!file) return;
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = () => {
+      img.onload = async () => {
+        const maxDim = 768;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        const base64 = dataUrl.split(",")[1];
+
+        $("photo-preview-img").src = dataUrl;
+        $("photo-preview-wrap").classList.remove("hidden");
+        $("photo-preview-wrap").classList.add("flex");
+
+        if (!voiceWs || voiceWs.readyState !== WebSocket.OPEN) {
+          await startVoice();
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+        $("ai-transcript").textContent = "";
+        if (voiceWs && voiceWs.readyState === WebSocket.OPEN) {
+          voiceWs.send(JSON.stringify({ type: "image", data: base64, mime_type: "image/jpeg" }));
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -400,5 +491,9 @@
     }
     connectStateWs();
     $("mic-btn").addEventListener("click", startVoice);
+    const photoInput = $("part-photo-input");
+    if (photoInput) {
+      photoInput.addEventListener("change", (e) => handlePartPhoto(e.target.files?.[0]));
+    }
   });
 })();
