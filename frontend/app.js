@@ -368,6 +368,9 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
     const params = new URLSearchParams(window.location.search);
     const initialRole = params.get("role");
     if (initialRole === "mechanic" || initialRole === "manager") {
